@@ -1,87 +1,132 @@
-import {Component, signal, computed, inject} from '@angular/core';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { UserService } from './user.service';
+import { Component, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-// models/user.model.ts
-export interface User {
-  id?: number;
-  name: string;
-  email: string;
-  password: string;
-  age: number;
-  termsAccepted: boolean;
+import { form, Field } from '@angular/forms/signals';
+
+// Define clear interfaces for type safety
+interface CourseSelection {
+  courseCode: string;
+  courseName: string;
+  credits: number;
 }
 
-export interface UserForm {
-  name: string;
-  email: string;
-  password: string;
-  confirmPassword: string;
-  age: number;
-  termsAccepted: boolean;
+interface StudentEnrollment {
+  personalInfo: {
+    firstName: string;
+    lastName: string;
+    dateOfBirth: Date;
+  };
+  contactInfo: {
+    email: string;
+    phoneNumber: string;
+    mailingAddress: string;
+  };
+  academicInfo: {
+    studentId: string;
+    department: string;
+    enrollmentYear: number;
+    enrolledCourses: CourseSelection[];
+  };
 }
+
 @Component({
   selector: 'app-root',
+  standalone: true,
+  imports: [CommonModule, Field],
   templateUrl: './app.component.html',
-  styleUrl: './app.component.css',
-   imports: [CommonModule, ReactiveFormsModule],
-  standalone: true
+  styleUrls: ['./app.component.css']
 })
-export class AppComponent {
-  private fb = inject(FormBuilder);
-  private userService = inject(UserService);
-  
-  // Form state signal
-  formSubmitted = signal(false);
-  
-  // Password match kontrolü için computed signal
-  passwordsMatch = computed(() => {
-    const password = this.userForm.get('password')?.value;
-    const confirmPassword = this.userForm.get('confirmPassword')?.value;
-    return password === confirmPassword;
-  });
-  
-  // Form valid durumu için computed signal
-  isFormValid = computed(() => {
-    return this.userForm.valid && this.passwordsMatch();
-  });
-  
-  // Reactive Form
-  userForm: FormGroup = this.fb.group({
-    name: ['', [Validators.required, Validators.minLength(3)]],
-    email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(6)]],
-    confirmPassword: ['', [Validators.required]],
-    age: [18, [Validators.required, Validators.min(18), Validators.max(100)]],
-    termsAccepted: [false, [Validators.requiredTrue]]
-  });
-  
-  // Form kontrolüne kolay erişim
-  get f() {
-    return this.userForm.controls;
-  }
-  
-  // Form submit
-  onSubmit() {
-    this.formSubmitted.set(true);
-    
-    if (this.userForm.valid && this.passwordsMatch()) {
-      const formData: UserForm = this.userForm.value;
-      this.userService.addUser(formData);
-      this.resetForm();
-    }
-  }
-  
-  // Formu sıfırla
-  resetForm() {
-    this.userForm.reset({
-      name: '',
+export class AppComponent  {
+// Form model with nested structure
+  enrollmentModel = signal<StudentEnrollment>({
+    personalInfo: {
+      firstName: '',
+      lastName: '',
+      dateOfBirth: new Date()
+    },
+    contactInfo: {
       email: '',
-      password: '',
-      confirmPassword: '',
-      age: 18,
-      termsAccepted: false
+      phoneNumber: '',
+      mailingAddress: ''
+    },
+    academicInfo: {
+      studentId: '',
+      department: '',
+      enrollmentYear: new Date().getFullYear(),
+      enrolledCourses: []
+    }
+  });
+  
+  // Create form from model
+  enrollmentForm = form(this.enrollmentModel);
+  
+  // Computed value for real-time updates
+  getFullName() {
+    const personalInfo = this.enrollmentModel().personalInfo;
+    return `${personalInfo.firstName} ${personalInfo.lastName}`.trim() || 'Not provided';
+  }
+  
+  // Check form completion status
+  isFormComplete() {
+    const model = this.enrollmentModel();
+    return model.personalInfo.firstName &&
+           model.personalInfo.lastName &&
+           model.contactInfo.email &&
+           model.academicInfo.department;
+  }
+  
+  // Load sample data
+  loadSampleData() {
+    this.enrollmentModel.set({
+      personalInfo: {
+        firstName: 'Alex',
+        lastName: 'Johnson',
+        dateOfBirth: new Date('2000-05-15')
+      },
+      contactInfo: {
+        email: 'alex.johnson@university.edu',
+        phoneNumber: '+1 (555) 123-4567',
+        mailingAddress: '123 University Ave, Campus City, CC 12345'
+      },
+      academicInfo: {
+        studentId: 'STU-2024-001',
+        department: 'computer-science',
+        enrollmentYear: 2024,
+        enrolledCourses: []
+      }
     });
-    this.formSubmitted.set(false);
+  }
+  
+  // Submit enrollment
+  submitEnrollment() {
+    const enrollmentData = this.enrollmentModel();
+    console.log('Submitting enrollment:', enrollmentData);
+    
+    // In a real application, you would send this to your backend
+    alert(`Enrollment submitted for ${this.getFullName()}`);
+    
+    // Reset form after submission
+    setTimeout(() => this.resetForm(), 1000);
+  }
+  
+  // Reset form
+  resetForm() {
+    this.enrollmentModel.set({
+      personalInfo: {
+        firstName: '',
+        lastName: '',
+        dateOfBirth: new Date()
+      },
+      contactInfo: {
+        email: '',
+        phoneNumber: '',
+        mailingAddress: ''
+      },
+      academicInfo: {
+        studentId: '',
+        department: '',
+        enrollmentYear: new Date().getFullYear(),
+        enrolledCourses: []
+      }
+    });
   }
 }
